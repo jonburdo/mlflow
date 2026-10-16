@@ -1581,6 +1581,11 @@ MLFLOW_ALLOW_PICKLE_DESERIALIZATION = _BooleanEnvironmentVariable(
     "MLFLOW_ALLOW_PICKLE_DESERIALIZATION", True
 )
 
+#: Specifies whether to allow loading Python code from model artifacts
+MLFLOW_ALLOW_MODEL_CODE_LOADING = _BooleanEnvironmentVariable(
+    "MLFLOW_ALLOW_MODEL_CODE_LOADING", False
+)
+
 
 #: Internal env var for the shared gateway auth token. The server generates a random
 #: token at startup and sets it in the environment so all uvicorn workers and job
