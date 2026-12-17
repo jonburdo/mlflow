@@ -80,6 +80,7 @@ from mlflow.utils.mlflow_tags import (
 )
 from mlflow.utils.model_utils import (
     _add_code_from_conf_to_system_path,
+    _check_model_code_loading_allowed,
     _copy_extra_files,
     _get_flavor_configuration,
     _validate_and_copy_code_paths,
@@ -333,6 +334,9 @@ def _load_model(path):
     model_class = flavor_conf.get("model_class", "xgboost.core.Booster")
     xgb_model_path = os.path.join(model_dir, flavor_conf.get("data"))
 
+    # The class name comes from the model's flavor configuration; resolving it imports and
+    # instantiates model-supplied code.
+    _check_model_code_loading_allowed("an XGBoost model that names its model class")
     model = _get_class_from_string(model_class)()
     model.load_model(xgb_model_path)
     return model

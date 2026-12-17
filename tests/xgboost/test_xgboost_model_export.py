@@ -16,6 +16,7 @@ import mlflow.pyfunc.scoring_server as pyfunc_scoring_server
 import mlflow.utils
 import mlflow.xgboost
 from mlflow import pyfunc
+from mlflow.exceptions import MlflowException
 from mlflow.models import Model, ModelSignature, infer_signature
 from mlflow.models.utils import _read_example, load_serving_example
 from mlflow.store.artifact.s3_artifact_repo import S3ArtifactRepository
@@ -688,3 +689,25 @@ def test_exclude_unrecognized_kwargs():
     assert _exclude_unrecognized_kwargs(custom_func, params) == params
     assert _exclude_unrecognized_kwargs(custom_func2, params) == params
     assert _exclude_unrecognized_kwargs(custom_func3, params) == {"x": 1, "y": 2}
+
+
+def test_load_model_refuses_model_class_when_model_code_execution_disallowed(
+    tmp_path, monkeypatch, xgb_model
+):
+    model_dir = tmp_path / "model"
+    mlflow.xgboost.save_model(xgb_model.model, str(model_dir))
+    # Point the flavor configuration at a class the artifact would make importable.
+    model_conf = Model.load(str(model_dir / "MLmodel"))
+    model_conf.flavors[mlflow.xgboost.FLAVOR_NAME]["model_class"] = (
+        "mlflow_crafted_model_class.EvilBooster"
+    )
+    model_conf.save(str(model_dir / "MLmodel"))
+
+    monkeypatch.setenv("MLFLOW_ALLOW_MODEL_CODE_EXECUTION", "false")
+    with pytest.raises(MlflowException, match="names its model class"):
+        mlflow.xgboost.load_model(str(model_dir))
+
+    # Control: with model code execution allowed the class is resolved.
+    monkeypatch.setenv("MLFLOW_ALLOW_MODEL_CODE_EXECUTION", "true")
+    with pytest.raises(ModuleNotFoundError, match="mlflow_crafted_model_class"):
+        mlflow.xgboost.load_model(str(model_dir))
