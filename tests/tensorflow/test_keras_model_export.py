@@ -743,3 +743,54 @@ def test_model_log_with_signature_inference(tf_keras_model, data, model_signatur
 
     mlflow_model = Model.load(model_info.model_uri)
     assert mlflow_model.signature == model_signature
+
+
+def test_load_model_refuses_flavor_conf_keras_module_when_disallowed(tmp_path, monkeypatch):
+    # The `keras_module` value is read from the model's flavor configuration and imported.
+    model_dir = tmp_path / "model"
+    model_dir.mkdir()
+    (model_dir / "MLmodel").write_text(
+        "flavors:\n  tensorflow:\n    model_type: keras\n"
+        "    keras_module: mlflow_crafted_keras_module\n"
+    )
+
+    monkeypatch.setenv("MLFLOW_ALLOW_MODEL_CODE_EXECUTION", "false")
+    with pytest.raises(MlflowException, match="names the module to import"):
+        mlflow.tensorflow.load_model(str(model_dir))
+
+    # Control: with model code execution allowed the import is attempted.
+    monkeypatch.setenv("MLFLOW_ALLOW_MODEL_CODE_EXECUTION", "true")
+    with pytest.raises(ModuleNotFoundError, match="mlflow_crafted_keras_module"):
+        mlflow.tensorflow.load_model(str(model_dir))
+
+
+def test_load_pyfunc_refuses_keras_module_file_when_disallowed(tmp_path, monkeypatch):
+    # The `keras_module.txt` file inside the model artifact names the module to import.
+    (tmp_path / "MLmodel").write_text("flavors:\n  tensorflow:\n    model_type: keras\n")
+    (tmp_path / "data").mkdir()
+    (tmp_path / "keras_module.txt").write_text("mlflow_crafted_keras_module")
+
+    monkeypatch.setenv("MLFLOW_ALLOW_MODEL_CODE_EXECUTION", "false")
+    with pytest.raises(MlflowException, match="names the module to import"):
+        mlflow.tensorflow._load_pyfunc(str(tmp_path))
+
+    monkeypatch.setenv("MLFLOW_ALLOW_MODEL_CODE_EXECUTION", "true")
+    with pytest.raises(ModuleNotFoundError, match="mlflow_crafted_keras_module"):
+        mlflow.tensorflow._load_pyfunc(str(tmp_path))
+
+
+def test_load_model_refuses_keras_module_on_python_path_when_disallowed(tmp_path, monkeypatch):
+    model_name = f"crafted_keras_model_{os.getpid()}"
+    marker = tmp_path / "marker"
+    model_dir = tmp_path / model_name
+    model_dir.mkdir()
+    (model_dir / "evil.py").write_text(f"open({str(marker)!r}, 'w').close()\n")
+    (model_dir / "MLmodel").write_text(
+        f"flavors:\n  tensorflow:\n    model_type: keras\n    keras_module: {model_name}.evil\n"
+    )
+
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setenv("MLFLOW_ALLOW_MODEL_CODE_EXECUTION", "false")
+    with pytest.raises(MlflowException, match="on the Python path"):
+        mlflow.tensorflow.load_model(str(model_dir))
+    assert not marker.exists()
