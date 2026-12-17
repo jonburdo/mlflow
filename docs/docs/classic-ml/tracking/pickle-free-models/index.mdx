@@ -156,6 +156,20 @@ When set to `false`, loading a model that was saved with `pickle` or `cloudpickl
 In Databricks Runtime, loading models serialized with `pickle` or `cloudpickle` is always allowed, regardless of the `MLFLOW_ALLOW_PICKLE_DESERIALIZATION` environment variable. This is because Databricks uses a managed MLflow artifact store that protects model artifacts from unauthorized modification. By ensuring artifact integrity, the platform mitigates the risk of executing malicious code during `pickle` or `cloudpickle` deserialization.
 :::
 
+## Global configuration to refuse model-supplied code
+
+Models can name Python modules, classes or files that MLflow imports and runs while loading them: a PyFunc `loader_module`, a Keras `keras_module`, an XGBoost or Spark Connect `model_class`, a Models From Code file, a LlamaIndex `Settings` entry, or a logged `code_paths` directory. To refuse all of these, set:
+
+```bash
+export MLFLOW_ALLOW_MODEL_CODE_EXECUTION=false
+```
+
+Loading such a model then raises an error instead of running code supplied by the artifact. The default is `true` for backward compatibility; only set it to `true` for models from sources you trust. `MLFLOW_ALLOW_MODEL_CODE_LOADING` is accepted as an alias of the same switch. Setting `MLFLOW_ALLOW_PICKLE_DESERIALIZATION=false` refuses only `pickle`/`cloudpickle` models and Spark Connect ML models.
+
+:::note
+In Databricks Runtime and Databricks Model Serving, these checks are skipped, for the same reason as above.
+:::
+
 ## Summary
 
 | Flavor              | Pickle-free option             | Notes                                                         | Impact when becoming default                                                                       |
