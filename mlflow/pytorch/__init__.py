@@ -24,10 +24,7 @@ from packaging.version import Version
 
 import mlflow
 from mlflow import pyfunc
-from mlflow.environment_variables import (
-    MLFLOW_ALLOW_PICKLE_DESERIALIZATION,
-    MLFLOW_DEFAULT_PREDICTION_DEVICE,
-)
+from mlflow.environment_variables import MLFLOW_DEFAULT_PREDICTION_DEVICE
 from mlflow.exceptions import MlflowException
 from mlflow.ml_package_versions import _ML_PACKAGE_VERSIONS
 from mlflow.models import Model, ModelSignature
@@ -40,10 +37,7 @@ from mlflow.tracking._model_registry import DEFAULT_AWAIT_MAX_SLEEP_SECONDS
 from mlflow.tracking.artifact_utils import _download_artifact_from_uri
 from mlflow.utils.autologging_utils import autologging_integration, safe_patch
 from mlflow.utils.checkpoint_utils import download_checkpoint_artifact
-from mlflow.utils.databricks_utils import (
-    is_in_databricks_model_serving_environment,
-    is_in_databricks_runtime,
-)
+from mlflow.utils.databricks_utils import is_in_databricks_runtime
 from mlflow.utils.docstring_utils import LOG_MODEL_PARAM_DOCS, format_docstring
 from mlflow.utils.environment import (
     _CONDA_ENV_FILE_NAME,
@@ -64,7 +58,9 @@ from mlflow.utils.file_utils import (
 from mlflow.utils.model_utils import (
     _add_code_from_conf_to_system_path,
     _copy_extra_files,
+    _deprecated_pickle_variable_hint,
     _get_flavor_configuration,
+    _is_pickle_loading_allowed,
     _validate_and_copy_code_paths,
     _validate_and_prepare_target_save_path,
 )
@@ -645,17 +641,13 @@ def save_model(
 
 
 def _load_by_pickle_check(is_loading_state_dict: bool):
-    if (
-        not MLFLOW_ALLOW_PICKLE_DESERIALIZATION.get()
-        and not is_in_databricks_runtime()
-        and not is_in_databricks_model_serving_environment()
-    ):
+    if not _is_pickle_loading_allowed():
         if is_loading_state_dict:
             raise MlflowException(
                 "Deserializing model using pickle is disallowed, but this state dict is saved "
                 "in pickle format. You can set environment variable "
-                "'MLFLOW_ALLOW_PICKLE_DESERIALIZATION' to 'true' to allow deserializing state "
-                "dict using pickle."
+                "'MLFLOW_ALLOW_MODEL_CODE_EXECUTION' to 'true' to allow deserializing state "
+                "dict using pickle." + _deprecated_pickle_variable_hint()
             )
         raise MlflowException(
             "Deserializing model using pickle is disallowed, but this model is saved "
@@ -663,8 +655,8 @@ def _load_by_pickle_check(is_loading_state_dict: bool):
             "serialization_format='pt2' like "
             "`mlflow.pytorch.save_model(model, path, serialization_format='pt2')`, "
             "or you can set environment variable "
-            "'MLFLOW_ALLOW_PICKLE_DESERIALIZATION' to 'true' to allow deserializing model "
-            "using pickle."
+            "'MLFLOW_ALLOW_MODEL_CODE_EXECUTION' to 'true' to allow deserializing model "
+            "using pickle." + _deprecated_pickle_variable_hint()
         )
 
 
@@ -684,6 +676,11 @@ def _load_model(path, device=None, **kwargs):
         model_path = os.path.join(path, "model.pth")
         if os.path.exists(model_path):
             is_exported_model = False
+            # The pickle module name below is read from the model artifact and imported, so it
+            # must stay behind the pickle-deserialization guard: a crafted artifact could
+            # otherwise name a module shipped in its own `code` directory and run it before
+            # `torch.load`.
+            _load_by_pickle_check(False)
             pickle_module_path = os.path.join(path, _PICKLE_MODULE_INFO_FILE_NAME)
             with open(pickle_module_path) as f:
                 pickle_module_name = f.read()
@@ -816,6 +813,11 @@ def load_model(model_uri, dst_path=None, **kwargs):
 
     local_model_path = _download_artifact_from_uri(artifact_uri=model_uri, output_path=dst_path)
     pytorch_conf = _get_flavor_configuration(model_path=local_model_path, flavor_name=FLAVOR_NAME)
+    torch_model_artifacts_path = os.path.join(local_model_path, pytorch_conf["model_data"])
+    # Refuse a pickle-format model before its `code` directory is prepended to `sys.path`, so a
+    # rejected load leaves nothing from the artifact importable for the rest of the process.
+    if os.path.exists(os.path.join(torch_model_artifacts_path, "model.pth")):
+        _load_by_pickle_check(False)
     _add_code_from_conf_to_system_path(local_model_path, pytorch_conf)
 
     if torch.__version__ != pytorch_conf["pytorch_version"]:
@@ -824,7 +826,6 @@ def load_model(model_uri, dst_path=None, **kwargs):
             pytorch_conf["pytorch_version"],
             torch.__version__,
         )
-    torch_model_artifacts_path = os.path.join(local_model_path, pytorch_conf["model_data"])
     return _load_model(path=torch_model_artifacts_path, **kwargs)
 
 

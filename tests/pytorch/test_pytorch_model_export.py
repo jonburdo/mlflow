@@ -4,6 +4,7 @@ import logging
 import os
 import pickle
 import re
+import sys
 from pathlib import Path
 from unittest import mock
 
@@ -1467,3 +1468,40 @@ def test_save_and_load_exported_model_with_multi_inputs(model_path):
         model_loaded(*input_example),
         decimal=4,
     )
+
+
+@pytest.mark.parametrize(
+    "env_var_name",
+    ["MLFLOW_ALLOW_MODEL_CODE_EXECUTION", "MLFLOW_ALLOW_PICKLE_DESERIALIZATION"],
+)
+def test_load_pickle_model_does_not_import_artifact_pickle_module_when_disallowed(
+    model_path, monkeypatch, tmp_path, env_var_name
+):
+    # A crafted model names a module from its own `code` directory in `pickle_module_info.txt`;
+    # the pickle guard must fire before that module is imported, on both load routes.
+    marker_path = tmp_path / "payload_executed"
+    canary_module = tmp_path / "pickle_module_canary.py"
+    canary_module.write_text(f"from pathlib import Path\n\nPath({str(marker_path)!r}).touch()\n")
+    mlflow.pytorch.save_model(
+        get_sequential_model(),
+        model_path,
+        code_paths=[str(canary_module)],
+        serialization_format="pickle",
+    )
+    (Path(model_path) / "data" / "pickle_module_info.txt").write_text("pickle_module_canary")
+    code_dir = os.path.join(model_path, "code")
+
+    monkeypatch.setenv(env_var_name, "false")
+    with pytest.raises(MlflowException, match=env_var_name):
+        mlflow.pytorch.load_model(model_path)
+    assert not marker_path.exists()
+    assert "pickle_module_canary" not in sys.modules
+    # The rejected load must not leave the artifact's code directory importable either.
+    assert code_dir not in sys.path
+
+    # `mlflow.pyfunc.load_model` prepends the code directory itself before calling the flavor,
+    # so only the import is checked on this route.
+    with pytest.raises(MlflowException, match=env_var_name):
+        mlflow.pyfunc.load_model(model_path)
+    assert not marker_path.exists()
+    assert "pickle_module_canary" not in sys.modules
