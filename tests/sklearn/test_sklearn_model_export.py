@@ -215,6 +215,34 @@ def test_model_skops_format_trusted_type(sklearn_knn_model, model_path):
     )
 
 
+@pytest.mark.parametrize(
+    "serialization_format",
+    [
+        mlflow.sklearn.SERIALIZATION_FORMAT_PICKLE,
+        mlflow.sklearn.SERIALIZATION_FORMAT_CLOUDPICKLE,
+        mlflow.sklearn.SERIALIZATION_FORMAT_SKOPS,
+    ],
+)
+def test_load_model_disallows_model_code_execution(
+    sklearn_knn_model, model_path, monkeypatch, serialization_format
+):
+    # Every serialization format can run artifact-supplied code: pickle/cloudpickle
+    # deserialize objects, and the skops trusted-types list is read from the model itself.
+    save_kwargs = {}
+    if serialization_format == mlflow.sklearn.SERIALIZATION_FORMAT_SKOPS:
+        save_kwargs["skops_trusted_types"] = sklearn_knn_model_skops_trusted_types
+    mlflow.sklearn.save_model(
+        sk_model=sklearn_knn_model.model,
+        path=model_path,
+        serialization_format=serialization_format,
+        **save_kwargs,
+    )
+
+    monkeypatch.setenv("MLFLOW_ALLOW_MODEL_CODE_EXECUTION", "false")
+    with pytest.raises(MlflowException, match="MLFLOW_ALLOW_MODEL_CODE_EXECUTION"):
+        mlflow.sklearn.load_model(model_uri=model_path)
+
+
 def test_log_model_skops_no_pip_requirements_warning(sklearn_logreg_model, recwarn):
     with mlflow.start_run():
         mlflow.sklearn.log_model(

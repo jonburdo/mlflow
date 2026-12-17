@@ -170,6 +170,17 @@ Loading such a model then raises an error instead of running code supplied by th
 In Databricks Runtime and Databricks Model Serving, these checks are skipped, for the same reason as above.
 :::
 
+### Requirement inference is not covered
+
+Pip requirement inference loads the model to record which modules it imports. That means
+`mlflow.models.infer_pip_requirements()` and `save_model(..., pip_requirements=None)` run
+model-supplied code even when `MLFLOW_ALLOW_MODEL_CODE_EXECUTION=false`: inference is
+equivalent to loading the artifact. The exemption exists so that saving a model you authored
+keeps working with the switch off.
+
+Only infer requirements for models you trust. If you need to save a model without trusting
+its code path, pass `pip_requirements` explicitly instead of letting MLflow infer them.
+
 ## Summary
 
 | Flavor              | Pickle-free option             | Notes                                                         | Impact when becoming default                                                                       |

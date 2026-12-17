@@ -86,11 +86,17 @@ def test_pmdarima_auto_arima_save_and_load(auto_arima_model, model_path):
     np.testing.assert_array_equal(auto_arima_model.predict(10), loaded_model.predict(10))
 
 
-def test_load_model_disallows_pickle_deserialization(auto_arima_model, model_path, monkeypatch):
+@pytest.mark.parametrize(
+    "env_var",
+    ["MLFLOW_ALLOW_PICKLE_DESERIALIZATION", "MLFLOW_ALLOW_MODEL_CODE_EXECUTION"],
+)
+def test_load_model_disallows_pickle_deserialization(
+    auto_arima_model, model_path, monkeypatch, env_var
+):
     mlflow.pmdarima.save_model(pmdarima_model=auto_arima_model, path=model_path)
 
-    monkeypatch.setenv("MLFLOW_ALLOW_PICKLE_DESERIALIZATION", "false")
-    with pytest.raises(MlflowException, match="MLFLOW_ALLOW_PICKLE_DESERIALIZATION"):
+    monkeypatch.setenv(env_var, "false")
+    with pytest.raises(MlflowException, match=env_var):
         mlflow.pmdarima.load_model(model_uri=model_path)
 
 

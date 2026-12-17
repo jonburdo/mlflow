@@ -559,7 +559,11 @@ def test_predict_output(dummy_model):
     assert result == {"answer": "4", "custom_field": "custom_value"}
 
 
-def test_load_model_disallows_pickle_deserialization_legacy_pkl(monkeypatch):
+@pytest.mark.parametrize(
+    "env_var",
+    ["MLFLOW_ALLOW_PICKLE_DESERIALIZATION", "MLFLOW_ALLOW_MODEL_CODE_EXECUTION"],
+)
+def test_load_model_disallows_pickle_deserialization_legacy_pkl(monkeypatch, env_var):
     dspy_model = CoT()
     dspy.settings.configure(lm=dspy.LM(model="openai/gpt-4o-mini", max_tokens=250))
 
@@ -570,8 +574,8 @@ def test_load_model_disallows_pickle_deserialization_legacy_pkl(monkeypatch):
             use_dspy_model_save=False,
         )
 
-    monkeypatch.setenv("MLFLOW_ALLOW_PICKLE_DESERIALIZATION", "false")
-    with pytest.raises(MlflowException, match="MLFLOW_ALLOW_PICKLE_DESERIALIZATION"):
+    monkeypatch.setenv(env_var, "false")
+    with pytest.raises(MlflowException, match=env_var):
         mlflow.dspy.load_model(model_info.model_uri)
 
 

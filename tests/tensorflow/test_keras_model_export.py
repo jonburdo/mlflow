@@ -318,15 +318,26 @@ def test_custom_model_save_respects_user_custom_objects(custom_model, custom_lay
         assert incorrect_loaded is not None
 
 
+@pytest.mark.parametrize(
+    "env_var",
+    ["MLFLOW_ALLOW_PICKLE_DESERIALIZATION", "MLFLOW_ALLOW_MODEL_CODE_EXECUTION"],
+)
 def test_load_model_with_custom_objects_disallows_pickle_deserialization(
-    model, model_path, monkeypatch
+    model, model_path, monkeypatch, env_var
 ):
     # Passing any non-None custom_objects causes mlflow to cloudpickle them at save time.
-    # Loading must then fail when pickle deserialization is disabled.
+    # Loading must then fail when model code execution or pickle deserialization is disabled.
     mlflow.tensorflow.save_model(model, path=model_path, custom_objects={"dummy": object()})
 
-    monkeypatch.setenv("MLFLOW_ALLOW_PICKLE_DESERIALIZATION", "false")
-    with pytest.raises(MlflowException, match="MLFLOW_ALLOW_PICKLE_DESERIALIZATION"):
+    # Drop `keras_module` so the earlier Keras module guard does not fire first: the custom
+    # objects are deserialized by `_load_custom_objects` regardless.
+    mlmodel_path = os.path.join(model_path, "MLmodel")
+    mlmodel = Model.load(mlmodel_path)
+    mlmodel.flavors[mlflow.tensorflow.FLAVOR_NAME].pop("keras_module", None)
+    mlmodel.save(mlmodel_path)
+
+    monkeypatch.setenv(env_var, "false")
+    with pytest.raises(MlflowException, match=env_var):
         mlflow.tensorflow.load_model(model_path)
 
 

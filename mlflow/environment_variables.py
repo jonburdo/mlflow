@@ -1589,6 +1589,12 @@ MLFLOW_ALLOW_PICKLE_DESERIALIZATION = _BooleanEnvironmentVariable(
 #: (PyFunc ``loader_module``, Keras ``keras_module``, XGBoost ``model_class``, Spark Connect
 #: ``model_class``), and LlamaIndex settings that name classes to construct. Set it to ``false``
 #: to refuse such models. Only set it to ``true`` for models you trust.
+#:
+#: Note: this setting does not cover pip requirement inference. ``infer_pip_requirements()`` and
+#: ``save_model(..., pip_requirements=None)`` load the model in a subprocess to record the
+#: imported modules, so inference is equivalent to loading the artifact. Only infer requirements
+#: for models you trust; inference is allowed to run even when this setting is ``false`` so that
+#: saving a model you authored keeps working.
 #: (default: ``True``)
 MLFLOW_ALLOW_MODEL_CODE_EXECUTION = _BooleanEnvironmentVariable(
     "MLFLOW_ALLOW_MODEL_CODE_EXECUTION", True

@@ -192,6 +192,13 @@ def store_imported_modules(
                 # `importlib.import_module(pyfunc_conf[MAIN])`
                 mlflow.pyfunc.load_model(model_path)
         else:
+            # NOTE: this imports a module name read from the model artifact, before
+            # `mlflow.pyfunc.load_model` applies the `MLFLOW_ALLOW_MODEL_CODE_EXECUTION` check.
+            # Requirement inference is deliberately exempt from that check: `save_model(...,
+            # pip_requirements=None)` infers requirements for the model the caller authored by
+            # loading it here. Inference is therefore equivalent to loading the artifact, and
+            # callers must only infer requirements for models they trust (see
+            # docs/docs/classic-ml/tracking/pickle-free-models/index.mdx).
             loader_module = importlib.import_module(pyfunc_conf[MAIN])
             original = loader_module._load_pyfunc
 
