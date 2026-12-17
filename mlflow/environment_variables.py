@@ -1576,14 +1576,29 @@ MLFLOW_SERVER_ENABLE_GRAPHQL_AUTH = _BooleanEnvironmentVariable(
 _MLFLOW_ENABLE_UC_TRACE_UPSELL = _BooleanEnvironmentVariable("_MLFLOW_ENABLE_UC_TRACE_UPSELL", True)
 
 
-#: Specifies whether to allow unsafe pickle deserialization for loading model
+#: Specifies whether to allow unsafe pickle deserialization for loading model.
+#: Setting it to ``false`` refuses only pickle and cloudpickle models.
+#: (default: ``True``)
 MLFLOW_ALLOW_PICKLE_DESERIALIZATION = _BooleanEnvironmentVariable(
     "MLFLOW_ALLOW_PICKLE_DESERIALIZATION", True
 )
 
-#: Specifies whether to allow loading Python code from model artifacts
+#: Specifies whether to allow loading models that run code supplied by the model: pickle or
+#: cloudpickle artifacts, code directories logged with ``code_paths``, models from code, models
+#: on the Python path, modules named by the model (PyFunc ``loader_module``, Keras
+#: ``keras_module``, XGBoost ``model_class``, Spark Connect ``model_class``), LlamaIndex settings
+#: that name classes to construct, and Transformers custom code. Set it to ``false`` to refuse
+#: such models. Only set it to ``true`` for models you trust.
+#: (default: ``True``)
+MLFLOW_ALLOW_MODEL_CODE_EXECUTION = _BooleanEnvironmentVariable(
+    "MLFLOW_ALLOW_MODEL_CODE_EXECUTION", True
+)
+
+#: Downstream (RHOAI) alias for ``MLFLOW_ALLOW_MODEL_CODE_EXECUTION``, kept for compatibility
+#: with earlier 3.5 builds. Setting either variable to ``false`` refuses model-supplied code.
+#: (default: ``True``)
 MLFLOW_ALLOW_MODEL_CODE_LOADING = _BooleanEnvironmentVariable(
-    "MLFLOW_ALLOW_MODEL_CODE_LOADING", False
+    "MLFLOW_ALLOW_MODEL_CODE_LOADING", True
 )
 
 
