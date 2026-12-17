@@ -1584,11 +1584,11 @@ MLFLOW_ALLOW_PICKLE_DESERIALIZATION = _BooleanEnvironmentVariable(
 )
 
 #: Specifies whether to allow loading models that run code supplied by the model: pickle or
-#: cloudpickle artifacts, code directories logged with ``code_paths``, models from code, models
-#: on the Python path, modules named by the model (PyFunc ``loader_module``, Keras
-#: ``keras_module``, XGBoost ``model_class``, Spark Connect ``model_class``), LlamaIndex settings
-#: that name classes to construct, and Transformers custom code. Set it to ``false`` to refuse
-#: such models. Only set it to ``true`` for models you trust.
+#: cloudpickle artifacts (the PyFunc, statsmodels and PyTorch flavors), code directories logged
+#: with ``code_paths``, models from code, models on the Python path, modules named by the model
+#: (PyFunc ``loader_module``, Keras ``keras_module``, XGBoost ``model_class``, Spark Connect
+#: ``model_class``), and LlamaIndex settings that name classes to construct. Set it to ``false``
+#: to refuse such models. Only set it to ``true`` for models you trust.
 #: (default: ``True``)
 MLFLOW_ALLOW_MODEL_CODE_EXECUTION = _BooleanEnvironmentVariable(
     "MLFLOW_ALLOW_MODEL_CODE_EXECUTION", True

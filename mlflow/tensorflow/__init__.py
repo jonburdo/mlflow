@@ -666,9 +666,10 @@ def load_model(model_uri, dst_path=None, saved_model_kwargs=None, keras_model_kw
     model_type = _infer_model_type(model_conf)
     if model_type == _MODEL_TYPE_KERAS:
         keras_model_kwargs = keras_model_kwargs or {}
-        # The module name comes from the model's flavor configuration; importing it runs
-        # model-supplied code.
-        _check_model_code_loading_allowed("a Keras model that names the module to import")
+        # Only a `keras_module` entry comes from the model artifact; importing it runs
+        # model-supplied code, so refuse it. The default `tensorflow.keras` does not.
+        if "keras_module" in flavor_conf:
+            _check_model_code_loading_allowed("a Keras model that names the module to import")
         keras_module = importlib.import_module(flavor_conf.get("keras_module", "tensorflow.keras"))
         # For backwards compatibility, we assume h5 when the save_format is absent
         save_format = flavor_conf.get("save_format", "h5")

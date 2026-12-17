@@ -764,6 +764,16 @@ def test_load_model_refuses_flavor_conf_keras_module_when_disallowed(tmp_path, m
         mlflow.tensorflow.load_model(str(model_dir))
 
 
+def test_load_model_does_not_refuse_default_keras_module(tmp_path, monkeypatch):
+    # A model that does not name a module is loaded with the trusted `tensorflow.keras` default,
+    # so the model-code gate must not refuse it.
+    (tmp_path / "MLmodel").write_text("flavors:\n  tensorflow:\n    model_type: keras\n")
+
+    monkeypatch.setenv("MLFLOW_ALLOW_MODEL_CODE_EXECUTION", "false")
+    monkeypatch.setattr(mlflow.tensorflow, "_load_keras_model", lambda **kwargs: "loaded")
+    assert mlflow.tensorflow.load_model(str(tmp_path)) == "loaded"
+
+
 def test_load_pyfunc_refuses_keras_module_file_when_disallowed(tmp_path, monkeypatch):
     # The `keras_module.txt` file inside the model artifact names the module to import.
     (tmp_path / "MLmodel").write_text("flavors:\n  tensorflow:\n    model_type: keras\n")

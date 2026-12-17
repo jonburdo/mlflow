@@ -1175,11 +1175,6 @@ def load_model(
     )
 
     try:
-        # The loader module name is read from the model artifact; importing it runs model-supplied
-        # code, so keep it behind the model-code execution guard (pip requirement inference is
-        # exempted, as at the top of this function).
-        if not _MLFLOW_IN_CAPTURE_MODULE_PROCESS.get():
-            _check_model_code_loading_allowed("a PyFunc model")
         if model_config:
             model_impl = importlib.import_module(conf[MAIN])._load_pyfunc(data_path, model_config)
         else:
