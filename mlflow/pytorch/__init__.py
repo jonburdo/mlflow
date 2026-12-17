@@ -61,6 +61,7 @@ from mlflow.utils.model_utils import (
     _deprecated_pickle_variable_hint,
     _get_flavor_configuration,
     _is_pickle_loading_allowed,
+    _model_code_loading_variable_hint,
     _validate_and_copy_code_paths,
     _validate_and_prepare_target_save_path,
 )
@@ -646,8 +647,8 @@ def _load_by_pickle_check(is_loading_state_dict: bool):
             raise MlflowException(
                 "Deserializing model using pickle is disallowed, but this state dict is saved "
                 "in pickle format. You can set environment variable "
-                "'MLFLOW_ALLOW_MODEL_CODE_EXECUTION' to 'true' to allow deserializing state "
-                "dict using pickle." + _deprecated_pickle_variable_hint()
+                f"'{_model_code_loading_variable_hint()}' to 'true' to allow deserializing "
+                "state dict using pickle." + _deprecated_pickle_variable_hint()
             )
         raise MlflowException(
             "Deserializing model using pickle is disallowed, but this model is saved "
@@ -655,7 +656,7 @@ def _load_by_pickle_check(is_loading_state_dict: bool):
             "serialization_format='pt2' like "
             "`mlflow.pytorch.save_model(model, path, serialization_format='pt2')`, "
             "or you can set environment variable "
-            "'MLFLOW_ALLOW_MODEL_CODE_EXECUTION' to 'true' to allow deserializing model "
+            f"'{_model_code_loading_variable_hint()}' to 'true' to allow deserializing model "
             "using pickle." + _deprecated_pickle_variable_hint()
         )
 

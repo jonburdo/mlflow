@@ -418,6 +418,17 @@ def _is_pickle_loading_allowed(allow_in_databricks: bool = True) -> bool:
     return allow_in_databricks and _is_in_databricks_managed_environment()
 
 
+def _model_code_loading_variable_hint() -> str:
+    """
+    Returns the name of the environment variable that currently disallows model code loading,
+    for use in error messages.
+    """
+    for variable in (MLFLOW_ALLOW_MODEL_CODE_EXECUTION, MLFLOW_ALLOW_MODEL_CODE_LOADING):
+        if variable.defined and not variable.get():
+            return variable.name
+    return MLFLOW_ALLOW_MODEL_CODE_EXECUTION.name
+
+
 def _deprecated_pickle_variable_hint() -> str:
     # The deprecated variable still disallows pickle on its own, so unsetting the new variable is
     # not enough while it is 'false'.
