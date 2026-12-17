@@ -42,6 +42,7 @@ from mlflow.utils.environment import (
 from mlflow.utils.file_utils import get_total_file_size, write_to
 from mlflow.utils.model_utils import (
     _add_code_from_conf_to_system_path,
+    _check_model_code_loading_allowed,
     _get_flavor_configuration,
     _validate_and_copy_code_paths,
     _validate_and_copy_file_to_directory,
@@ -554,6 +555,9 @@ def load_model(model_uri, dst_path=None):
     mlflow_model = Model.load(local_model_path)
     flavor_conf = _get_flavor_configuration(model_path=local_model_path, flavor_name=FLAVOR_NAME)
 
+    # Runs before the settings are deserialized, because that imports classes named by the model.
+    if mlflow_model.flavors.get(pyfunc.FLAVOR_NAME, {}).get(MODEL_CODE_PATH):
+        _check_model_code_loading_allowed("a model from code")
     settings_path = os.path.join(local_model_path, _SETTINGS_FILE)
     # NB: Settings is a singleton and can be loaded via llama_index.core.Settings
     deserialize_settings(settings_path)
